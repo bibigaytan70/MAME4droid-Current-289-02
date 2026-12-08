@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <iomanip>
+#include <limits>
 #include <memory>
 
 #include <dlfcn.h>
@@ -202,10 +203,18 @@ void *virtual_memory_allocation::do_alloc(std::initializer_list<std::size_t> blo
 	long const p(sysconf(_SC_PAGE_SIZE));
 	if (0 >= p)
 		return nullptr;
+	std::size_t const page_sz(static_cast<std::size_t>(p));
 	std::size_t s(0);
 	for (std::size_t b : blocks)
-		s += (b + p - 1) / p;
-	s *= p;
+	{
+		if (b > (std::numeric_limits<std::size_t>::max() - (page_sz - 1)))
+			return nullptr;
+		std::size_t const pages((b + page_sz - 1) / page_sz);
+		if (pages > (std::numeric_limits<std::size_t>::max() / page_sz) - s)
+			return nullptr;
+		s += pages;
+	}
+	s *= page_sz;
 	if (!s)
 		return nullptr;
 #if defined __NetBSD__
@@ -220,17 +229,17 @@ void *virtual_memory_allocation::do_alloc(std::initializer_list<std::size_t> blo
 #else
 	int const prot(PROT_NONE);
 #endif
-#if defined(SDLMAME_BSD) || defined(SDLMAME_MACOSX) || defined(SDLMAME_EMSCRIPTEN)
+#if defined(__ANDROID__) || defined(SDLMAME_BSD) || defined(SDLMAME_MACOSX) || defined(SDLMAME_EMSCRIPTEN)
 	int const fd(-1);
 #else
 	// TODO: portable applications are supposed to use -1 for anonymous mappings - detect whatever requires 0 specifically
 	int const fd(0);
 #endif
-	void *const result(mmap(nullptr, s, prot, MAP_ANON | MAP_SHARED, fd, 0));
-	if (result == (void *)-1)
+	void *const result(mmap(nullptr, s, prot, MAP_ANON | MAP_PRIVATE, fd, 0));
+	if (result == MAP_FAILED)
 		return nullptr;
 	size = s;
-	page_size = p;
+	page_size = page_sz;
 	return result;
 }
 
