@@ -1,0 +1,104 @@
+name: Build MAME4droid ARMv7 (0.289) Auto-Patch
+
+on:
+  workflow_dispatch: # Ejecutar manualmente desde la pestaña "Actions"
+
+jobs:
+  build-all:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Clonar tu fork de MAME4droid-Current
+        uses: actions/checkout@v4
+        with:
+          path: mame4droid
+
+      - name: 2. Descargar código fuente oficial de MAME 0.289
+        run: |
+          git clone --depth 1 --branch mame0289 https://github.com mame-src
+
+      - name: 3. Instalar dependencias de compilación en Ubuntu
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential python3 libfontconfig1-dev libsdl2-dev
+
+      - name: 4. Copiar archivos OSD de Seleuco dentro de MAME 0.289
+        run: |
+          cp -r mame4droid/src/* mame-src/src/
+
+      - name: 5. Parchear automáticamente toolchain.lua de MAME 0.289 para ARMv7
+        working-directory: mame-src
+        run: |
+          python3 -c '
+          with open("scripts/toolchain.lua", "r") as f:
+              code = f.read()
+          code = code.replace("armv7-none-linux-android", "armv7a-linux-androideabi")
+          code = code.replace("\"-march=armv7-a\",", "\"-march=armv7-a\", \"-Wl,--no-keep-memory\", \"-Wl,--reduce-memory-overheads\",")
+          with open("scripts/toolchain.lua", "w") as f:
+              f.write(code)
+          '
+
+      - name: 6. Parchear automáticamente build.gradle de Seleuco para armeabi-v7a y API 21
+        working-directory: mame4droid/android-MAME4droid
+        run: |
+          python3 -c '
+          import glob
+          for path in glob.glob("app/build.gradle*"):
+              with open(path, "r") as f:
+                  g = f.read()
+              g = g.replace("arm64-v8a", "armeabi-v7a")
+              g = g.replace("minSdk 32", "minSdk 21").replace("minSdk = 32", "minSdk = 21")
+              g = g.replace("minSdkVersion 32", "minSdkVersion 21")
+              with open(path, "w") as f:
+                  f.write(g)
+          '
+
+      - name: 7. Configurar variables del Android NDK (32 bits)
+        run: |
+          NDK_PATH=${ANDROID_NDK_LATEST_HOME}
+          echo "ANDROID_NDK_ROOT=$NDK_PATH" >> $GITHUB_ENV
+          echo "ANDROID_NDK_LLVM=$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64" >> $GITHUB_ENV
+          echo "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
+
+      - name: 8. Compilar libmame.so (Arcades clásicos) para ARMv7
+        working-directory: mame-src
+        run: |
+          export CC="armv7a-linux-androideabi21-clang"
+          export CXX="armv7a-linux-androideabi21-clang++"
+          export AR="llvm-ar"
+          export LD="ld.lld"
+          make -j$(nproc) REGENIE=1 \
+            OSD=droid \
+            TARGETOS=android \
+            CROSS_BUILD=1 \
+            PTR64=0 \
+            FORCE_DRC_C_BACKEND=1 \
+            SUBTARGET=arcadeclassic \
+            SOURCES=src/mame/capcom/,src/mame/namco/,src/mame/neogeo/,src/mame/snk/,src/mame/konami/,src/mame/sega/,src/mame/irem/,src/mame/dataeast/,src/mame/taito/,src/mame/midway/,src/mame/atari/,src/mame/technos/,src/mame/toaplan/,src/mame/cave/,src/mame/psikyo/ \
+            gcc=android-arm
+
+      - name: 9. Mover libmame.so al proyecto Android
+        run: |
+          rm -rf mame4droid/android-MAME4droid/app/src/main/jniLibs/arm64-v8a
+          mkdir -p mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a
+          cp mame-src/libmamearcadeclassic.so mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libmame.so
+
+      - name: 10. Configurar Java 17 y compilar el APK con Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 11. Generar APK Debug instalable
+        working-directory: mame4droid/android-MAME4droid
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: 12. Subir APK y libmame.so para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAME4droid-0.289-armeabi-v7a
+          path: |
+            mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libmame.so
+            mame4droid/android-MAME4droid/app/build/outputs/apk/debug/*.apk
