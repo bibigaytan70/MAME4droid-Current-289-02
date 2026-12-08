@@ -599,14 +599,14 @@ int myosd_droid_getMyValue(int key, int i) {
              * input delay.  0 before a game is running: nothing has been
              * measured yet and a made-up number would poison the stats. */
             netplay_t *h = netplay_get_handle();
-            return (h && h->has_begun_game) ? (intptr_t)h->smoothed_rtt : 0;
+            return (h && h->has_begun_game) ? static_cast<int>(h->smoothed_rtt) : 0;
         }
         case com_seleuco_mame4droid_Emulator_NETPLAY_JITTER: {
             /* Mean deviation of the RTT (RFC6298 mdev): what actually decides
              * whether a link feels steady, since a high average with no jitter
              * plays better than a low one that swings. */
             netplay_t *h = netplay_get_handle();
-            return (h && h->has_begun_game) ? (intptr_t)h->rtt_mdev : 0;
+            return (h && h->has_begun_game) ? static_cast<int>(h->rtt_mdev) : 0;
         }
         case com_seleuco_mame4droid_Emulator_NETPLAY_RTT_MIN: {
             /* Decaying floor and ceiling of the RTT.  The smoothed average
@@ -614,22 +614,22 @@ int myosd_droid_getMyValue(int key, int i) {
              * fine for ten minutes and fell apart at the end: these two turn
              * one number into a range. */
             netplay_t *h = netplay_get_handle();
-            return (h && h->has_begun_game) ? (intptr_t)h->tel_rtt_min : 0;
+            return (h && h->has_begun_game) ? static_cast<int>(h->tel_rtt_min) : 0;
         }
         case com_seleuco_mame4droid_Emulator_NETPLAY_RTT_MAX: {
             netplay_t *h = netplay_get_handle();
-            return (h && h->has_begun_game) ? (intptr_t)h->tel_rtt_max : 0;
+            return (h && h->has_begun_game) ? static_cast<int>(h->tel_rtt_max) : 0;
         }
         case com_seleuco_mame4droid_Emulator_NETPLAY_ROLLBACKS: {
             /* How often a prediction missed, and the frames those misses had
              * to re-simulate. Ping says whether a link is fast; these say
              * whether this device can afford it. Zero outside rollback. */
             netplay_t *h = netplay_get_handle();
-            return (h && h->has_begun_game) ? (intptr_t)h->tel_rollbacks : 0;
+            return (h && h->has_begun_game) ? static_cast<int>(h->tel_rollbacks) : 0;
         }
         case com_seleuco_mame4droid_Emulator_NETPLAY_ROLLBACK_FRAMES: {
             netplay_t *h = netplay_get_handle();
-            return (h && h->has_begun_game) ? (intptr_t)h->tel_rollback_frames : 0;
+            return (h && h->has_begun_game) ? static_cast<int>(h->tel_rollback_frames) : 0;
         }
         default :
             return -1;
@@ -652,7 +652,7 @@ void myosd_droid_setMyValueStr(int key, int i, const char *value) {
             break;
         }
         case com_seleuco_mame4droid_Emulator_VERSION: {
-            myosd_set(MYOSD_VERSION, (intptr_t)(void*)value);
+            myosd_set(MYOSD_VERSION, static_cast<intptr_t>(reinterpret_cast<uintptr_t>(value)));
             break;
         }
         case com_seleuco_mame4droid_Emulator_OVERLAY_EFECT: {
@@ -1546,13 +1546,13 @@ static void split_in_args(std::vector <std::string> &qargs, std::string command)
     int arglen;
     for (int i = 0; i < len; i++) {
         int start = i;
-        if (command[i] == '\'') {
+        if (command[i] == ''') {
             sqot = true;
         }
         if (sqot) {
             i++;
             start++;
-            while (i < len && command[i] != '\'')
+            while (i < len && command[i] != ''')
                 i++;
             if (i < len)
                 sqot = false;
@@ -2178,5 +2178,3 @@ float myosd_droid_netplay_lightgun_read_analog(int i, char axis) {
 }
 
 int myosd_droid_netplay_get_ext_status() { return 0; }   /* reserved input-vector extension field, unused */
-
-
