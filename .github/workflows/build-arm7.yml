@@ -25,9 +25,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential python3 libfontconfig1-dev libsdl2-dev
 
-      - name: 4. Copiar archivos OSD de Seleuco dentro de MAME 0.289
+            - name: 4. Copiar archivos OSD y scripts Lua de Seleuco dentro de MAME 0.289
         run: |
           cp -r mame4droid/src/* mame-src/src/
+          if [ -d "mame4droid/scripts" ]; then
+            cp -r mame4droid/scripts/* mame-src/scripts/
+          fi
+
 
       - name: 5. Parchear toolchain.lua de MAME 0.289 para ARMv7
         working-directory: mame-src
@@ -49,23 +53,26 @@ jobs:
           echo "ANDROID_NDK_ROOT=$NDK_PATH" >> $GITHUB_ENV
           echo "ANDROID_NDK_LLVM=$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64" >> $GITHUB_ENV
           echo "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
+          echo "API=21" >> $GITHUB_ENV
 
       - name: 8. Compilar libmame.so (Arcades clásicos) para ARMv7
         working-directory: mame-src
         run: |
-          export CC="armv7a-linux-androideabi21-clang"
-          export CXX="armv7a-linux-androideabi21-clang++"
-          export AR="llvm-ar"
-          export LD="ld.lld"
           make -j$(nproc) REGENIE=1 \
             OSD=droid \
             TARGETOS=android \
+            PLATFORM=arm \
             CROSS_BUILD=1 \
             PTR64=0 \
             FORCE_DRC_C_BACKEND=1 \
             SUBTARGET=arcadeclassic \
             SOURCES=src/mame/capcom/,src/mame/namco/,src/mame/neogeo/,src/mame/snk/,src/mame/konami/,src/mame/sega/,src/mame/irem/,src/mame/dataeast/,src/mame/taito/,src/mame/midway/,src/mame/atari/,src/mame/technos/,src/mame/toaplan/,src/mame/cave/,src/mame/psikyo/ \
-            gcc=android-arm
+            GCC=android-arm \
+            OVERRIDE_CC="armv7a-linux-androideabi21-clang" \
+            OVERRIDE_CXX="armv7a-linux-androideabi21-clang++" \
+            OVERRIDE_AR="llvm-ar" \
+            OVERRIDE_LD="ld.lld"
+
 
       - name: 9. Mover libmame.so al proyecto Android
         run: |
