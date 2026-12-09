@@ -25,13 +25,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential python3 libfontconfig1-dev libsdl2-dev
 
-            - name: 4. Copiar archivos OSD y scripts Lua de Seleuco dentro de MAME 0.289
+      - name: 4. Copiar archivos OSD y scripts Lua de Seleuco dentro de MAME 0.289
         run: |
           cp -r mame4droid/src/* mame-src/src/
           if [ -d "mame4droid/scripts" ]; then
             cp -r mame4droid/scripts/* mame-src/scripts/
           fi
-
 
       - name: 5. Parchear toolchain.lua de MAME 0.289 para ARMv7
         working-directory: mame-src
@@ -72,7 +71,6 @@ jobs:
             OVERRIDE_CXX="armv7a-linux-androideabi21-clang++" \
             OVERRIDE_AR="llvm-ar" \
             OVERRIDE_LD="ld.lld"
-
 
       - name: 9. Mover libmame.so al proyecto Android
         run: |
