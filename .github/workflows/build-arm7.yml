@@ -56,8 +56,8 @@ jobs:
 
       - name: 8. Compilar libmame.so (Arcades clásicos) para ARMv7
         working-directory: mame-src
-        run: |
-          make -j$(nproc) REGENIE=1 \
+         run: |
+          make -j1 REGENIE=1 \
             OSD=droid \
             TARGETOS=android \
             PLATFORM=arm \
@@ -67,10 +67,8 @@ jobs:
             SUBTARGET=arcadeclassic \
             SOURCES=src/mame/capcom/,src/mame/namco/,src/mame/neogeo/,src/mame/snk/,src/mame/konami/,src/mame/sega/,src/mame/irem/,src/mame/dataeast/,src/mame/taito/,src/mame/midway/,src/mame/atari/,src/mame/technos/,src/mame/toaplan/,src/mame/cave/,src/mame/psikyo/ \
             GCC=android-arm \
-            OVERRIDE_CC="armv7a-linux-androideabi21-clang" \
-            OVERRIDE_CXX="armv7a-linux-androideabi21-clang++" \
-            OVERRIDE_AR="llvm-ar" \
-            OVERRIDE_LD="ld.lld"
+            VERBOSE=1
+
 
       - name: 9. Mover libmame.so al proyecto Android
         run: |
