@@ -13,9 +13,13 @@ jobs:
         with:
           path: mame4droid
 
-      - name: 2. Descargar código fuente oficial de MAME 0.289
-        run: |
-          git clone --depth 1 --branch mame0289 https://github.com mame-src
+     - name: 2. Descargar código fuente oficial de MAME 0.289
+       uses: actions/checkout@v4
+        with:
+          repository: mamedev/mame
+          ref: mame0289
+          path: mame-src
+
 
       - name: 3. Instalar dependencias de compilación en Ubuntu
         run: |
