@@ -25,16 +25,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential python3 libfontconfig1-dev libsdl2-dev
 
-      - name: 4. Copiar archivos OSD y scripts Lua de Seleuco dentro de MAME 0.289
+      - name: 4. Copiar archivos OSD de Seleuco dentro de MAME 0.289
         run: |
           cp -r mame4droid/src/* mame-src/src/
           if [ -d "mame4droid/scripts" ]; then
             cp -r mame4droid/scripts/* mame-src/scripts/
           fi
 
-      - name: 5. Parchear toolchain.lua de MAME 0.289 para ARMv7
+      - name: 5. Parchear makefile y toolchain.lua de MAME 0.289 para ARMv7
         working-directory: mame-src
         run: |
+          sed -i 's/android_x86/android_arm/g' makefile
           sed -i 's/armv7-none-linux-android/armv7a-linux-androideabi/g' scripts/toolchain.lua
           sed -i 's/"-march=armv7-a",/"-march=armv7-a", "-Wl,--no-keep-memory", "-Wl,--reduce-memory-overheads",/g' scripts/toolchain.lua
 
@@ -57,8 +58,8 @@ jobs:
       - name: 8. Compilar libmame.so (Arcades clásicos) para ARMv7
         working-directory: mame-src
         run: |
-          make -j1 REGENIE=1 \
-            OSD=droid \
+          make -j$(nproc) REGENIE=1 \
+            OSD=myosd \
             TARGETOS=android \
             PLATFORM=arm \
             CROSS_BUILD=1 \
@@ -66,8 +67,7 @@ jobs:
             FORCE_DRC_C_BACKEND=1 \
             SUBTARGET=arcadeclassic \
             SOURCES=src/mame/capcom/,src/mame/namco/,src/mame/neogeo/,src/mame/snk/,src/mame/konami/,src/mame/sega/,src/mame/irem/,src/mame/dataeast/,src/mame/taito/,src/mame/midway/,src/mame/atari/,src/mame/technos/,src/mame/toaplan/,src/mame/cave/,src/mame/psikyo/ \
-            GCC=android-arm \
-            VERBOSE=1
+            GCC=android-arm
 
       - name: 9. Mover libmame.so al proyecto Android
         run: |
