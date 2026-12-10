@@ -25,17 +25,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential python3 libfontconfig1-dev libsdl2-dev
 
-      - name: 4. Copiar archivos OSD de Seleuco dentro de MAME 0.289
+      - name: 4. Copiar archivos OSD y scripts Lua de Seleuco dentro de MAME 0.289
         run: |
           cp -r mame4droid/src/* mame-src/src/
           if [ -d "mame4droid/scripts" ]; then
             cp -r mame4droid/scripts/* mame-src/scripts/
           fi
 
-      - name: 5. Parchear makefile y toolchain.lua de MAME 0.289 para ARMv7
+      - name: 5. Parchear toolchain.lua y makefile de MAME 0.289 para ARMv7
         working-directory: mame-src
         run: |
-          sed -i 's/android_x86/android_arm/g' makefile
           sed -i 's/armv7-none-linux-android/armv7a-linux-androideabi/g' scripts/toolchain.lua
           sed -i 's/"-march=armv7-a",/"-march=armv7-a", "-Wl,--no-keep-memory", "-Wl,--reduce-memory-overheads",/g' scripts/toolchain.lua
 
@@ -55,25 +54,23 @@ jobs:
           echo "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
           echo "API=21" >> $GITHUB_ENV
 
-      - name: 8. Compilar libmame.so (Arcades clásicos) para ARMv7
+      - name: 8. Compilar libMAME4droid.so (Arcades clásicos) para ARMv7
         working-directory: mame-src
         run: |
-          make -j$(nproc) REGENIE=1 \
-            OSD=myosd \
-            TARGETOS=android \
-            PLATFORM=arm \
-            CROSS_BUILD=1 \
+          make -j$(nproc) android-arm \
+            REGENIE=1 \
+            OSD=droid \
+            NOASM=1 \
             PTR64=0 \
             FORCE_DRC_C_BACKEND=1 \
             SUBTARGET=arcadeclassic \
-            SOURCES=src/mame/capcom/,src/mame/namco/,src/mame/neogeo/,src/mame/snk/,src/mame/konami/,src/mame/sega/,src/mame/irem/,src/mame/dataeast/,src/mame/taito/,src/mame/midway/,src/mame/atari/,src/mame/technos/,src/mame/toaplan/,src/mame/cave/,src/mame/psikyo/ \
-            GCC=android-arm
+            SOURCES=src/mame/capcom/,src/mame/namco/,src/mame/neogeo/,src/mame/snk/,src/mame/konami/,src/mame/sega/,src/mame/irem/,src/mame/dataeast/,src/mame/taito/,src/mame/midway/,src/mame/atari/,src/mame/technos/,src/mame/toaplan/,src/mame/cave/,src/mame/psikyo/
 
-      - name: 9. Mover libmame.so al proyecto Android
+      - name: 9. Mover librería nativa al proyecto Android
         run: |
           rm -rf mame4droid/android-MAME4droid/app/src/main/jniLibs/arm64-v8a
           mkdir -p mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a
-          cp mame-src/libmamearcadeclassic.so mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libmame.so
+          cp mame-src/lib*arcadeclassic*.so mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so
 
       - name: 10. Configurar Java 17 y compilar el APK con Gradle
         uses: actions/setup-java@v4
@@ -87,10 +84,10 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: 12. Subir APK y libmame.so para descargar
+      - name: 12. Subir APK y librería nativa para descargar
         uses: actions/upload-artifact@v4
         with:
           name: MAME4droid-0.289-armeabi-v7a
           path: |
-            mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libmame.so
+            mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so
             mame4droid/android-MAME4droid/app/build/outputs/apk/debug/*.apk
