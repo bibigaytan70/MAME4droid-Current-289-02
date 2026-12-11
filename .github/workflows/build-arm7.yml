@@ -53,6 +53,8 @@ jobs:
         working-directory: mame-src
         run: |
           make -j$(nproc) android-arm \
+            TARGETOS=android \
+            SDL_INSTALL_ROOT=$ANDROID_NDK_ROOT \
             REGENIE=1 \
             OSD=droid \
             NOASM=1 \
