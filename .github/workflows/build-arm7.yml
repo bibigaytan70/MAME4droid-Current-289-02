@@ -61,7 +61,7 @@ jobs:
             PTR64=0 \
             FORCE_DRC_C_BACKEND=1 \
             SUBTARGET=arcadeclassic \
-            SOURCES=src/mame/capcom/,src/mame/namco/,src/mame/neogeo/,src/mame/snk/,src/mame/konami/,src/mame/sega/,src/mame/irem/,src/mame/dataeast/,src/mame/taito/,src/mame/midway/,src/mame/atari/,src/mame/technos/,src/mame/toaplan/,src/mame/cave/,src/mame/psikyo/
+            SOURCES=capcom,namco,snk,konami,sega,irem,dataeast,taito,midway,atari,technos,toaplan,cave,psikyo
 
       - name: 8. Mover librería nativa al proyecto Android
         run: |
@@ -88,3 +88,4 @@ jobs:
           path: |
             mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so
             mame4droid/android-MAME4droid/app/build/outputs/apk/debug/*.apk
+
