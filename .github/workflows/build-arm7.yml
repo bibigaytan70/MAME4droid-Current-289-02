@@ -20,18 +20,103 @@ jobs:
           ref: mame0289
           path: mame-src
 
-      - name: 3. Copiar archivos OSD y scripts Lua de Seleuco dentro de MAME 0.289
+      - name: 3. Copiar archivos OSD de Seleuco dentro de MAME 0.289
         run: |
           cp -r mame4droid/src/* mame-src/src/
-          if [ -d "mame4droid/scripts" ]; then
-            cp -r mame4droid/scripts/* mame-src/scripts/
-          fi
 
-      - name: 4. Parchear toolchain.lua de MAME 0.289 para ARMv7 + Optimización NEON
+      - name: 4. Registrar OSD=droid en MAME 0.289 y parchear toolchain.lua
         working-directory: mame-src
         run: |
+          sed -i 's/.*sdl2-config.*/# disabled sdl2-config/g' makefile
+          sed -i 's/.*libSDL2.so.*/# disabled libSDL2/g' makefile
           sed -i 's/armv7-none-linux-android/armv7a-linux-androideabi/g' scripts/toolchain.lua
           sed -i 's/"-march=armv7-a",/"-march=armv7-a", "-mfpu=neon", "-mfloat-abi=softfp", "-O3", "-ffast-math", "-fomit-frame-pointer",/g' scripts/toolchain.lua
+          sed -i 's/"sdl",/"droid", "sdl",/g' scripts/genie.lua
+
+          cat << 'EOF' > scripts/src/osd/droid_cfg.lua
+          defines {
+            "OSD_DROID",
+            "USE_OPENGL=1",
+            "USE_DISPATCH_GL=1",
+            "MAME_DEBUG=0",
+          }
+          EOF
+
+          cat << 'EOF' > scripts/src/osd/droid.lua
+          dofile("modules.lua")
+
+          function osdmodulestargetconf()
+            links {
+              "log",
+              "android",
+              "GLESv2",
+              "EGL",
+              "OpenSLES",
+              "z",
+            }
+            linkoptions {
+              "-shared",
+              "-Wl,--no-keep-memory",
+              "-Wl,--reduce-memory-overheads",
+            }
+          end
+
+          project ("osd_" .. _OPTIONS["osd"])
+            uuid (os.uuid("osd_" .. _OPTIONS["osd"]))
+            kind (LIBTYPE)
+            dofile("droid_cfg.lua")
+            includedirs {
+              MAME_DIR .. "src/emu",
+              MAME_DIR .. "src/osd",
+              MAME_DIR .. "src/osd/droid",
+              MAME_DIR .. "src/lib/util",
+            }
+            files {
+              MAME_DIR .. "src/osd/droid/**.cpp",
+              MAME_DIR .. "src/osd/droid/**.h",
+              MAME_DIR .. "src/osd/modules/lib/osdobj_common.cpp",
+              MAME_DIR .. "src/osd/modules/lib/osdobj_common.h",
+              MAME_DIR .. "src/osd/modules/osdmodule.cpp",
+              MAME_DIR .. "src/osd/modules/osdmodule.h",
+              MAME_DIR .. "src/osd/modules/font/font_module.h",
+              MAME_DIR .. "src/osd/modules/font/font_none.cpp",
+              MAME_DIR .. "src/osd/modules/sound/sound_module.h",
+              MAME_DIR .. "src/osd/modules/sound/none.cpp",
+              MAME_DIR .. "src/osd/modules/input/input_module.h",
+              MAME_DIR .. "src/osd/modules/input/input_none.cpp",
+              MAME_DIR .. "src/osd/modules/output/output_module.h",
+              MAME_DIR .. "src/osd/modules/output/none.cpp",
+              MAME_DIR .. "src/osd/modules/monitor/monitor_module.h",
+              MAME_DIR .. "src/osd/modules/monitor/monitor_common.cpp",
+              MAME_DIR .. "src/osd/modules/render/drawogl.cpp",
+              MAME_DIR .. "src/osd/modules/render/drawnone.cpp",
+            }
+
+          project ("ocore_" .. _OPTIONS["osd"])
+            uuid (os.uuid("ocore_" .. _OPTIONS["osd"]))
+            kind (LIBTYPE)
+            dofile("droid_cfg.lua")
+            includedirs {
+              MAME_DIR .. "src/emu",
+              MAME_DIR .. "src/osd",
+              MAME_DIR .. "src/osd/droid",
+              MAME_DIR .. "src/lib/util",
+            }
+            files {
+              MAME_DIR .. "src/osd/osdcore.cpp",
+              MAME_DIR .. "src/osd/osdcore.h",
+              MAME_DIR .. "src/osd/strconv.cpp",
+              MAME_DIR .. "src/osd/strconv.h",
+              MAME_DIR .. "src/osd/osdsync.cpp",
+              MAME_DIR .. "src/osd/osdsync.h",
+              MAME_DIR .. "src/osd/modules/osdwindow.cpp",
+              MAME_DIR .. "src/osd/modules/osdwindow.h",
+              MAME_DIR .. "src/osd/modules/file/posixdir.cpp",
+              MAME_DIR .. "src/osd/modules/file/posixfile.cpp",
+              MAME_DIR .. "src/osd/modules/file/posixptty.cpp",
+              MAME_DIR .. "src/osd/modules/file/posixsocket.cpp",
+            }
+          EOF
 
       - name: 5. Parchear build.gradle de Seleuco para armeabi-v7a y API 21
         working-directory: mame4droid/android-MAME4droid
@@ -72,7 +157,7 @@ jobs:
         run: |
           rm -rf mame4droid/android-MAME4droid/app/src/main/jniLibs/arm64-v8a
           mkdir -p mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a
-          cp mame-src/android/bin/arm/Release/lib*arcadeclassic*.so mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so || cp mame-src/lib*arcadeclassic*.so mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so
+          find mame-src/android/bin/arm/Release -maxdepth 1 -type f -executable -exec cp {} mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so \;
 
       - name: 9. Configurar Java 17 y compilar el APK con Gradle
         uses: actions/setup-java@v4
