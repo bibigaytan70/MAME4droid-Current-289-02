@@ -26,7 +26,6 @@ jobs:
           if [ -d "mame4droid/scripts" ]; then
             cp -r mame4droid/scripts/* mame-src/scripts/
           fi
-          ls -la mame4droid/src/osd/ mame4droid/scripts/src/osd/ || true
 
       - name: 4. Parchear toolchain.lua de MAME 0.289 para ARMv7 + Optimización NEON
         working-directory: mame-src
@@ -55,9 +54,9 @@ jobs:
         run: |
           make -j$(nproc) android-arm \
             TARGETOS=android \
+            SDL_INSTALL_ROOT=$ANDROID_NDK_ROOT \
             REGENIE=1 \
             OSD=droid \
-            NO_USE_SDL=1 \
             NOWERROR=1 \
             NOASM=1 \
             PTR64=0 \
