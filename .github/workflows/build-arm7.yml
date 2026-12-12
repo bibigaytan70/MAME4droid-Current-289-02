@@ -24,15 +24,23 @@ jobs:
         run: |
           cp -r mame4droid/src/* mame-src/src/
 
-      - name: 4. Registrar OSD=droid en MAME 0.289 y parchear toolchain.lua
+      - name: 4. Registrar OSD=droid, desactivar AES en LZMA y parchear toolchain.lua
         working-directory: mame-src
         run: |
-          sed -i 's/.*sdl2-config.*/# disabled sdl2-config/g' makefile
-          sed -i 's/.*libSDL2.so.*/# disabled libSDL2/g' makefile
+          # 1. Evitar fallo de instrucciones AES ARMv8 en 3rdparty/lzma bajo ARMv7
+          sed -i 's/#if defined(__ARM_FEATURE_CRYPTO)/#if 0 \&\& defined(__ARM_FEATURE_CRYPTO)/g' 3rdparty/lzma/C/AesOpt.c
+          sed -i 's/#if defined(__ARM_ARCH) && (__ARM_ARCH >= 8)/#if 0/g' 3rdparty/lzma/C/AesOpt.c
+          sed -i 's/#ifdef USE_HW_AES/#if 0/g' 3rdparty/lzma/C/AesOpt.c
+
+          # 2. Parchear toolchain.lua para ARMv7 + NEON
           sed -i 's/armv7-none-linux-android/armv7a-linux-androideabi/g' scripts/toolchain.lua
           sed -i 's/"-march=armv7-a",/"-march=armv7-a", "-mfpu=neon", "-mfloat-abi=softfp", "-O3", "-ffast-math", "-fomit-frame-pointer",/g' scripts/toolchain.lua
-          sed -i 's/"sdl",/"droid", "sdl",/g' scripts/genie.lua
 
+          # 3. Forzar OSD=droid en scripts/genie.lua cuando TARGETOS=android
+          sed -i 's/"sdl",/"droid", "sdl",/g' scripts/genie.lua
+          sed -i 's/_OPTIONS\["osd"\] = "sdl"/_OPTIONS\["osd"\] = "droid"/g' scripts/genie.lua
+
+          # 4. Crear scripts/src/osd/droid.lua y droid_cfg.lua
           cat << 'EOF' > scripts/src/osd/droid_cfg.lua
           defines {
             "OSD_DROID",
