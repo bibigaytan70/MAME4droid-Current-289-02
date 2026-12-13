@@ -1,26 +1,47 @@
+name: Build MAME4droid ARMv7 (0.289) Optimized
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-all:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: 1. Clonar tu fork de MAME4droid-Current
+        uses: actions/checkout@v4
+        with:
+          path: mame4droid
+
+      - name: 2. Descargar código fuente oficial de MAME 0.289
+        uses: actions/checkout@v4
+        with:
+          repository: mamedev/mame
+          ref: mame0289
+          path: mame-src
+
+      - name: 3. Copiar archivos OSD de Seleuco dentro de MAME 0.289
+        run: |
+          cp -r mame4droid/src/* mame-src/src/
+
       - name: 4. Registrar OSD=droid, desactivar Crypto ARMv8 en LZMA y parchear scripts
         working-directory: mame-src
         run: |
-          # 1. Desactivar instrucciones ARMv8 AES/SHA/CRC en 3rdparty/lzma/C/
           sed -i 's/defined(__ARM_FEATURE_CRYPTO)/0/g' 3rdparty/lzma/C/*.c
           sed -i 's/defined(__ARM_FEATURE_SHA2)/0/g' 3rdparty/lzma/C/*.c
           sed -i 's/defined(__ARM_FEATURE_CRC32)/0/g' 3rdparty/lzma/C/*.c
           sed -i 's/#ifdef USE_HW_AES/#if 0/g' 3rdparty/lzma/C/*.c
           sed -i 's/#ifdef USE_HW_SHA/#if 0/g' 3rdparty/lzma/C/*.c
 
-          # 2. Neutralizar llamadas a sdl2-config y libSDL2.so en todos los scripts Lua y makefile
           find scripts makefile -type f -exec sed -i 's/sdl2-config/true/g' {} +
           find scripts makefile -type f -exec sed -i 's/cp .*libSDL2\.so.*/true/g' {} +
 
-          # 3. Parchear toolchain.lua para ARMv7 + NEON
           sed -i 's/armv7-none-linux-android/armv7a-linux-androideabi/g' scripts/toolchain.lua
           sed -i 's/"-march=armv7-a",/"-march=armv7-a", "-mfpu=neon", "-mfloat-abi=softfp", "-O3", "-ffast-math", "-fomit-frame-pointer",/g' scripts/toolchain.lua
 
-          # 4. Forzar OSD=droid en scripts/genie.lua
           sed -i 's/"sdl",/"droid", "sdl",/g' scripts/genie.lua
           sed -i 's/"sdl"/"droid"/g' scripts/genie.lua
 
-          # 5. Crear scripts/src/osd/droid.lua y droid_cfg.lua
           cat << 'EOF' > scripts/src/osd/droid_cfg.lua
           defines {
             "OSD_DROID",
@@ -105,3 +126,64 @@
               MAME_DIR .. "src/osd/modules/file/posixsocket.cpp",
             }
           EOF
+
+      - name: 5. Parchear build.gradle de Seleuco para armeabi-v7a y API 21
+        working-directory: mame4droid/android-MAME4droid
+        run: |
+          sed -i 's/arm64-v8a/armeabi-v7a/g' app/build.gradle*
+          sed -i 's/minSdk 32/minSdk 21/g' app/build.gradle*
+          sed -i 's/minSdk = 32/minSdk = 21/g' app/build.gradle*
+          sed -i 's/minSdkVersion 32/minSdkVersion 21/g' app/build.gradle*
+
+      - name: 6. Configurar variables del Android NDK (32 bits)
+        run: |
+          NDK_PATH=${ANDROID_NDK_LATEST_HOME}
+          echo "ANDROID_NDK_ROOT=$NDK_PATH" >> $GITHUB_ENV
+          echo "ANDROID_NDK_LLVM=$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64" >> $GITHUB_ENV
+          echo "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
+          echo "API=21" >> $GITHUB_ENV
+
+      - name: 7. Compilar libMAME4droid.so Optimizado para ARMv7
+        working-directory: mame-src
+        run: |
+          make -j$(nproc) android-arm \
+            TARGETOS=android \
+            SDL_INSTALL_ROOT=$ANDROID_NDK_ROOT \
+            REGENIE=1 \
+            OSD=droid \
+            NOWERROR=1 \
+            NOASM=1 \
+            PTR64=0 \
+            FORCE_DRC_C_BACKEND=1 \
+            OPTIMIZE=3 \
+            SYMBOLS=0 \
+            STRIP_SYMBOLS=1 \
+            ARCHOPTS="-march=armv7-a -mfpu=neon -mfloat-abi=softfp -O3 -ffast-math -fomit-frame-pointer" \
+            SUBTARGET=arcadeclassic \
+            SOURCES=capcom,namco,snk,konami,sega,irem,dataeast,taito,midw8080,williams,nintendo,atari,technos,toaplan,cave,psikyo
+
+      - name: 8. Mover librería nativa al proyecto Android
+        run: |
+          rm -rf mame4droid/android-MAME4droid/app/src/main/jniLibs/arm64-v8a
+          mkdir -p mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a
+          find mame-src/android/bin/arm/Release -maxdepth 1 -type f -executable -exec cp {} mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so \;
+
+      - name: 9. Configurar Java 17 y compilar el APK con Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 10. Generar APK Debug instalable
+        working-directory: mame4droid/android-MAME4droid
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: 11. Subir APK y librería nativa para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAME4droid-0.289-armeabi-v7a-OPT
+          path: |
+            mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so
+            mame4droid/android-MAME4droid/app/build/outputs/apk/debug/*.apk
