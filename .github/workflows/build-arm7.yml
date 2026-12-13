@@ -24,7 +24,7 @@ jobs:
         run: |
           cp -r mame4droid/src/* mame-src/src/
 
-      - name: 4. Registrar OSD=droid, desactivar Crypto ARMv8 en LZMA y parchear scripts
+      - name: 4. Registrar OSD=droid en makefile/genie, desactivar Crypto ARMv8 y parchear toolchain
         working-directory: mame-src
         run: |
           sed -i 's/defined(__ARM_FEATURE_CRYPTO)/0/g' 3rdparty/lzma/C/*.c
@@ -33,6 +33,7 @@ jobs:
           sed -i 's/#ifdef USE_HW_AES/#if 0/g' 3rdparty/lzma/C/*.c
           sed -i 's/#ifdef USE_HW_SHA/#if 0/g' 3rdparty/lzma/C/*.c
 
+          sed -i 's/OSD=sdl/OSD=droid/g' makefile
           find scripts makefile -type f -exec sed -i 's/sdl2-config/true/g' {} +
           find scripts makefile -type f -exec sed -i 's/cp .*libSDL2\.so.*/true/g' {} +
 
