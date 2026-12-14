@@ -161,7 +161,7 @@ jobs:
             STRIP_SYMBOLS=1 \
             ARCHOPTS="-march=armv7-a -mfpu=neon -mfloat-abi=softfp -O3 -ffast-math -fomit-frame-pointer" \
             SUBTARGET=arcadeclassic \
-            SOURCES=capcom,namco,snk,konami,sega,irem,dataeast,taito,midw8080,williams,nintendo,atari,technos,toaplan,cave,psikyo
+            SOURCES=capcom,namco,snk,konami,sega,irem,dataeast,taito,midw8080,williams,nintendo,atari,technos,toaplan,cave,psikyo > build.log 2>&1 || (tail -n 50 build.log && exit 1)
 
       - name: 8. Mover librería nativa al proyecto Android
         run: |
