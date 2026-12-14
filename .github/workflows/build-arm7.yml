@@ -38,7 +38,7 @@ jobs:
           find scripts makefile -type f -exec sed -i 's/cp .*libSDL2\.so.*/true/g' {} +
 
           sed -i 's/armv7-none-linux-android/armv7a-linux-androideabi/g' scripts/toolchain.lua
-          sed -i 's/"-march=armv7-a",/"-march=armv7-a", "-mfpu=neon", "-mfloat-abi=softfp", "-O3", "-ffast-math", "-fomit-frame-pointer",/g' scripts/toolchain.lua
+          sed -i 's/"-march=armv7-a",/"-march=armv7-a", "-mfpu=neon", "-O3", "-ffast-math", "-fomit-frame-pointer",/g' scripts/toolchain.lua
 
           sed -i 's/"sdl",/"droid", "sdl",/g' scripts/genie.lua
           sed -i 's/"sdl"/"droid"/g' scripts/genie.lua
@@ -144,10 +144,11 @@ jobs:
           echo "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
           echo "API=21" >> $GITHUB_ENV
 
-      - name: 7. Compilar libMAME4droid.so Optimizado para ARMv7
+      - name: 7. Compilar libMAME4droid.so Optimizado para ARMv7 (con diagnóstico completo)
         working-directory: mame-src
         run: |
-          make -j$(nproc) android-arm \
+          set -o pipefail
+          make -j2 android-arm \
             TARGETOS=android \
             SDL_INSTALL_ROOT=$ANDROID_NDK_ROOT \
             REGENIE=1 \
@@ -159,29 +160,41 @@ jobs:
             OPTIMIZE=3 \
             SYMBOLS=0 \
             STRIP_SYMBOLS=1 \
-            ARCHOPTS="-march=armv7-a -mfpu=neon -mfloat-abi=softfp -O3 -ffast-math -fomit-frame-pointer" \
-            SUBTARGET=arcadeclassic \
-            SOURCES=capcom,namco,snk,konami,sega,irem,dataeast,taito,midw8080,williams,nintendo,atari,technos,toaplan,cave,psikyo > build.log 2>&1 || (tail -n 50 build.log && exit 1)
+            ARCHOPTS="-march=armv7-a -mfpu=neon -O3 -ffast-math -fomit-frame-pointer" \
+            SUBTARGET=arcade 2>&1 | tee build.log || {
+              echo "================ ERRORES DETECTADOS EN BUILD.LOG ================"
+              grep -iE "error:|undefined reference|fatal error|killed|signal" build.log | tail -n 100
+              echo "================ ÚLTIMAS 80 LÍNEAS DEL LOG ================"
+              tail -n 80 build.log
+              exit 1
+            }
 
-      - name: 8. Mover librería nativa al proyecto Android
+      - name: 8. Subir build.log en caso de fallo para inspección
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-error-armv7
+          path: mame-src/build.log
+
+      - name: 9. Mover librería nativa al proyecto Android
         run: |
           rm -rf mame4droid/android-MAME4droid/app/src/main/jniLibs/arm64-v8a
           mkdir -p mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a
           find mame-src/android/bin/arm/Release -maxdepth 1 -type f -executable -exec cp {} mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so \;
 
-      - name: 9. Configurar Java 17 y compilar el APK con Gradle
+      - name: 10. Configurar Java 17 y compilar el APK con Gradle
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 10. Generar APK Debug instalable
+      - name: 11. Generar APK Debug instalable
         working-directory: mame4droid/android-MAME4droid
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: 11. Subir APK y librería nativa para descargar
+      - name: 12. Subir APK y librería nativa para descargar
         uses: actions/upload-artifact@v4
         with:
           name: MAME4droid-0.289-armeabi-v7a-OPT
