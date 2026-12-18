@@ -144,7 +144,8 @@ jobs:
           echo "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
           echo "API=21" >> $GITHUB_ENV
 
-      - name: 7. Compilar libMAME4droid.so Optimizado para ARMv7 (con diagnóstico completo)
+      
+                  - name: 7. Compilar libMAME4droid.so Optimizado para ARMv7 (con diagnóstico completo)
         working-directory: mame-src
         run: |
           set -o pipefail
@@ -160,14 +161,16 @@ jobs:
             OPTIMIZE=3 \
             SYMBOLS=0 \
             STRIP_SYMBOLS=1 \
-            ARCHOPTS="-march=armv7-a -mfpu=neon -O3 -ffast-math -fomit-frame-pointer" \
-            SUBTARGET=arcade 2>&1 | tee build.log || {
+            ARCHOPTS="-march=armv7-a -mfpu=neon -O3 -frame-pointer" \
+            SUBTARGET=arcade \
+            SUBSUBTARGET=arcade 2>&1 | tee build.log || {
               echo "================ ERRORES DETECTADOS EN BUILD.LOG ================"
               grep -iE "error:|undefined reference|fatal error|killed|signal" build.log | tail -n 100
               echo "================ ÚLTIMAS 80 LÍNEAS DEL LOG ================"
               tail -n 80 build.log
               exit 1
             }
+
 
       - name: 8. Subir build.log en caso de fallo para inspección
         if: failure()
