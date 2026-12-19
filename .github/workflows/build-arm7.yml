@@ -46,6 +46,7 @@ jobs:
           cat << 'EOF' > scripts/src/osd/droid_cfg.lua
           defines {
             "OSD_DROID",
+            "USE_SDL=0",
             "USE_OPENGL=1",
             "USE_DISPATCH_GL=1",
             "MAME_DEBUG=0",
@@ -53,8 +54,6 @@ jobs:
           EOF
 
           cat << 'EOF' > scripts/src/osd/droid.lua
-          dofile("modules.lua")
-
           function osdmodulestargetconf()
             links {
               "log",
@@ -169,6 +168,7 @@ jobs:
           set -o pipefail
           make -j2 android-arm \
             TARGETOS=android \
+            USE_SDL=0 \
             SDL_INSTALL_ROOT=$ANDROID_NDK_ROOT \
             REGENIE=1 \
             OSD=droid \
@@ -220,4 +220,3 @@ jobs:
           path: |
             mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so
             mame4droid/android-MAME4droid/app/build/outputs/apk/debug/*.apk
-
