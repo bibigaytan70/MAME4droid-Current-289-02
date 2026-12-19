@@ -128,7 +128,26 @@ jobs:
             }
           EOF
 
-      - name: 5. Parchear build.gradle de Seleuco para armeabi-v7a y API 21
+      - name: 5. Crear filtro src/mame/arcade.flt con fabricantes arcade
+        working-directory: mame-src
+        run: |
+          python3 -c '
+          import glob, os
+          vendors = ["capcom", "namco", "snk", "neogeo", "konami", "sega", "irem", "dataeast", "taito", "midw8080", "midway", "williams", "nintendo", "atari", "technos", "toaplan", "cave", "psikyo", "jaleco", "kaneko", "nichibutsu", "tecmo", "banpresto", "atlantis", "igs"]
+          drivers = []
+          for v in vendors:
+              for path in sorted(glob.glob(f"src/mame/{v}/*.cpp")):
+                  with open(path, "r", errors="ignore") as f:
+                      content = f.read()
+                      if "GAME(" in content or "GAMEL(" in content:
+                          rel = os.path.relpath(path, "src/mame").replace("\\", "/")
+                          drivers.append(rel)
+          with open("src/mame/arcade.flt", "w") as out:
+              out.write("\n".join(drivers) + "\n")
+          print(f"Generado src/mame/arcade.flt con {len(drivers)} drivers arcade.")
+          '
+
+      - name: 6. Parchear build.gradle de Seleuco para armeabi-v7a y API 21
         working-directory: mame4droid/android-MAME4droid
         run: |
           sed -i 's/arm64-v8a/armeabi-v7a/g' app/build.gradle*
@@ -136,7 +155,7 @@ jobs:
           sed -i 's/minSdk = 32/minSdk = 21/g' app/build.gradle*
           sed -i 's/minSdkVersion 32/minSdkVersion 21/g' app/build.gradle*
 
-      - name: 6. Configurar variables del Android NDK (32 bits)
+      - name: 7. Configurar variables del Android NDK (32 bits)
         run: |
           NDK_PATH=${ANDROID_NDK_LATEST_HOME}
           echo "ANDROID_NDK_ROOT=$NDK_PATH" >> $GITHUB_ENV
@@ -144,7 +163,7 @@ jobs:
           echo "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
           echo "API=21" >> $GITHUB_ENV
 
-      - name: 7. Compilar libMAME4droid.so Optimizado para ARMv7 (con diagnóstico completo)
+      - name: 8. Compilar libMAME4droid.so Optimizado para ARMv7 (con diagnóstico completo)
         working-directory: mame-src
         run: |
           set -o pipefail
@@ -160,9 +179,8 @@ jobs:
             OPTIMIZE=3 \
             SYMBOLS=0 \
             STRIP_SYMBOLS=1 \
-            ARCHOPTS="-march=armv7-a -mfpu=neon -O3 -frame-pointer" \
-            SUBTARGET=arcade \
-            SUBSUBTARGET=arcade 2>&1 | tee build.log || {
+            ARCHOPTS="-march=armv7-a -mfpu=neon -O3 -ffast-math -fomit-frame-pointer" \
+            SUBTARGET=arcade 2>&1 | tee build.log || {
               echo "================ ERRORES DETECTADOS EN BUILD.LOG ================"
               grep -iE "error:|undefined reference|fatal error|killed|signal" build.log | tail -n 100
               echo "================ ÚLTIMAS 80 LÍNEAS DEL LOG ================"
@@ -170,35 +188,36 @@ jobs:
               exit 1
             }
 
-      - name: 8. Subir build.log en caso de fallo para inspección
+      - name: 9. Subir build.log en caso de fallo para inspección
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: build-log-error-armv7
           path: mame-src/build.log
 
-      - name: 9. Mover librería nativa al proyecto Android
+      - name: 10. Mover librería nativa al proyecto Android
         run: |
           rm -rf mame4droid/android-MAME4droid/app/src/main/jniLibs/arm64-v8a
           mkdir -p mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a
           find mame-src/android/bin/arm/Release -maxdepth 1 -type f -executable -exec cp {} mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so \;
 
-      - name: 10. Configurar Java 17 y compilar el APK con Gradle
+      - name: 11. Configurar Java 17 y compilar el APK con Gradle
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 11. Generar APK Debug instalable
+      - name: 12. Generar APK Debug instalable
         working-directory: mame4droid/android-MAME4droid
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: 12. Subir APK y librería nativa para descargar
+      - name: 13. Subir APK y librería nativa para descargar
         uses: actions/upload-artifact@v4
         with:
           name: MAME4droid-0.289-armeabi-v7a-OPT
           path: |
             mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so
             mame4droid/android-MAME4droid/app/build/outputs/apk/debug/*.apk
+
