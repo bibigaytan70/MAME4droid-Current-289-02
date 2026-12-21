@@ -33,9 +33,11 @@ jobs:
           sed -i 's/#ifdef USE_HW_AES/#if 0/g' 3rdparty/lzma/C/*.c
           sed -i 's/#ifdef USE_HW_SHA/#if 0/g' 3rdparty/lzma/C/*.c
 
+          sed -i 's/OSD := sdl/OSD := droid/g' makefile
           sed -i 's/OSD=sdl/OSD=droid/g' makefile
-          find scripts makefile -type f -exec sed -i 's/sdl2-config/true/g' {} +
-          find scripts makefile -type f -exec sed -i 's/cp .*libSDL2\.so.*/true/g' {} +
+          sed -i 's/\$(SDL_INSTALL_ROOT)\/bin\/sdl2-config/true/g' makefile
+          sed -i 's/sdl2-config/true/g' makefile
+          sed -i 's/cp .*libSDL2\.so.*/@true/g' makefile
 
           sed -i 's/armv7-none-linux-android/armv7a-linux-androideabi/g' scripts/toolchain.lua
           sed -i 's/"-march=armv7-a",/"-march=armv7-a", "-mfpu=neon", "-O3", "-ffast-math", "-fomit-frame-pointer",/g' scripts/toolchain.lua
@@ -168,7 +170,6 @@ jobs:
           set -o pipefail
           make -j2 android-arm \
             TARGETOS=android \
-            USE_SDL=0 \
             SDL_INSTALL_ROOT=$ANDROID_NDK_ROOT \
             REGENIE=1 \
             OSD=droid \
