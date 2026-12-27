@@ -36,7 +36,6 @@ jobs:
           sed -i 's/#ifdef USE_HW_AES/#if 0/g' 3rdparty/lzma/C/*.c
           sed -i 's/#ifdef USE_HW_SHA/#if 0/g' 3rdparty/lzma/C/*.c
 
-          # Evitar que TARGETOS=android fuerce OSD=sdl en el makefile
           sed -i 's/OSD := sdl/OSD := droid/g' makefile
           sed -i 's/OSD = sdl/OSD = droid/g' makefile
           sed -i 's/OSD=sdl/OSD=droid/g' makefile
@@ -44,99 +43,96 @@ jobs:
           sed -i 's/sdl2-config/true/g' makefile
           sed -i 's/cp .*libSDL2\.so.*/@true/g' makefile
 
-          # Parchear toolchain para ARMv7a
           sed -i 's/armv7-none-linux-android/armv7a-linux-androideabi/g' scripts/toolchain.lua
           sed -i 's/"-march=armv7-a",/"-march=armv7-a", "-mfpu=neon", "-O3", "-ffast-math", "-fomit-frame-pointer",/g' scripts/toolchain.lua
 
-          # Registrar droid en genie.lua
           sed -i 's/"sdl",/"droid", "sdl",/g' scripts/genie.lua
           sed -i 's/"sdl"/"droid"/g' scripts/genie.lua
 
-          # Si Seleuco no trajo su propio droid.lua, creamos droid_cfg.lua y droid.lua limpios sin SDL2
           if [ ! -f "scripts/src/osd/droid.lua" ]; then
-            cat << 'EOF' > scripts/src/osd/droid_cfg.lua
-            defines {
-              "OSD_DROID",
-              "USE_SDL=0",
-              "USE_OPENGL=1",
-              "USE_DISPATCH_GL=1",
-              "MAME_DEBUG=0",
+          cat << 'EOF' > scripts/src/osd/droid_cfg.lua
+          defines {
+            "OSD_DROID",
+            "USE_SDL=0",
+            "USE_OPENGL=1",
+            "USE_DISPATCH_GL=1",
+            "MAME_DEBUG=0",
+          }
+          EOF
+
+          cat << 'EOF' > scripts/src/osd/droid.lua
+          function osdmodulestargetconf()
+            links {
+              "log",
+              "android",
+              "GLESv2",
+              "EGL",
+              "OpenSLES",
+              "z",
             }
-            EOF
+            linkoptions {
+              "-shared",
+              "-Wl,--no-keep-memory",
+              "-Wl,--reduce-memory-overheads",
+            }
+          end
 
-            cat << 'EOF' > scripts/src/osd/droid.lua
-            function osdmodulestargetconf()
-              links {
-                "log",
-                "android",
-                "GLESv2",
-                "EGL",
-                "OpenSLES",
-                "z",
-              }
-              linkoptions {
-                "-shared",
-                "-Wl,--no-keep-memory",
-                "-Wl,--reduce-memory-overheads",
-              }
-            end
+          project ("osd_" .. _OPTIONS["osd"])
+            uuid (os.uuid("osd_" .. _OPTIONS["osd"]))
+            kind (LIBTYPE)
+            dofile("droid_cfg.lua")
+            includedirs {
+              MAME_DIR .. "src/emu",
+              MAME_DIR .. "src/osd",
+              MAME_DIR .. "src/osd/droid",
+              MAME_DIR .. "src/lib/util",
+            }
+            files {
+              MAME_DIR .. "src/osd/droid/**.cpp",
+              MAME_DIR .. "src/osd/droid/**.h",
+              MAME_DIR .. "src/osd/modules/lib/osdobj_common.cpp",
+              MAME_DIR .. "src/osd/modules/lib/osdobj_common.h",
+              MAME_DIR .. "src/osd/modules/osdmodule.cpp",
+              MAME_DIR .. "src/osd/modules/osdmodule.h",
+              MAME_DIR .. "src/osd/modules/font/font_module.h",
+              MAME_DIR .. "src/osd/modules/font/font_none.cpp",
+              MAME_DIR .. "src/osd/modules/sound/sound_module.h",
+              MAME_DIR .. "src/osd/modules/sound/none.cpp",
+              MAME_DIR .. "src/osd/modules/input/input_module.h",
+              MAME_DIR .. "src/osd/modules/input/input_none.cpp",
+              MAME_DIR .. "src/osd/modules/output/output_module.h",
+              MAME_DIR .. "src/osd/modules/output/none.cpp",
+              MAME_DIR .. "src/osd/modules/monitor/monitor_module.h",
+              MAME_DIR .. "src/osd/modules/monitor/monitor_common.cpp",
+              MAME_DIR .. "src/osd/modules/render/drawogl.cpp",
+              MAME_DIR .. "src/osd/modules/render/drawnone.cpp",
+            }
 
-            project ("osd_" .. _OPTIONS["osd"])
-              uuid (os.uuid("osd_" .. _OPTIONS["osd"]))
-              kind (LIBTYPE)
-              dofile("droid_cfg.lua")
-              includedirs {
-                MAME_DIR .. "src/emu",
-                MAME_DIR .. "src/osd",
-                MAME_DIR .. "src/osd/droid",
-                MAME_DIR .. "src/lib/util",
-              }
-              files {
-                MAME_DIR .. "src/osd/droid/**.cpp",
-                MAME_DIR .. "src/osd/droid/**.h",
-                MAME_DIR .. "src/osd/modules/lib/osdobj_common.cpp",
-                MAME_DIR .. "src/osd/modules/lib/osdobj_common.h",
-                MAME_DIR .. "src/osd/modules/osdmodule.cpp",
-                MAME_DIR .. "src/osd/modules/osdmodule.h",
-                MAME_DIR .. "src/osd/modules/font/font_module.h",
-                MAME_DIR .. "src/osd/modules/font/font_none.cpp",
-                MAME_DIR .. "src/osd/modules/sound/sound_module.h",
-                MAME_DIR .. "src/osd/modules/sound/none.cpp",
-                MAME_DIR .. "src/osd/modules/input/input_module.h",
-                MAME_DIR .. "src/osd/modules/input/input_none.cpp",
-                MAME_DIR .. "src/osd/modules/output/output_module.h",
-                MAME_DIR .. "src/osd/modules/output/none.cpp",
-                MAME_DIR .. "src/osd/modules/monitor/monitor_module.h",
-                MAME_DIR .. "src/osd/modules/monitor/monitor_common.cpp",
-                MAME_DIR .. "src/osd/modules/render/drawogl.cpp",
-                MAME_DIR .. "src/osd/modules/render/drawnone.cpp",
-              }
-
-            project ("ocore_" .. _OPTIONS["osd"])
-              uuid (os.uuid("ocore_" .. _OPTIONS["osd"]))
-              kind (LIBTYPE)
-              dofile("droid_cfg.lua")
-              includedirs {
-                MAME_DIR .. "src/emu",
-                MAME_DIR .. "src/osd",
-                MAME_DIR .. "src/osd/droid",
-                MAME_DIR .. "src/lib/util",
-              }
-              files {
-                MAME_DIR .. "src/osd/osdcore.cpp",
-                MAME_DIR .. "src/osd/osdcore.h",
-                MAME_DIR .. "src/osd/strconv.cpp",
-                MAME_DIR .. "src/osd/strconv.h",
-                MAME_DIR .. "src/osd/osdsync.cpp",
-                MAME_DIR .. "src/osd/osdsync.h",
-                MAME_DIR .. "src/osd/modules/osdwindow.cpp",
-                MAME_DIR .. "src/osd/modules/osdwindow.h",
-                MAME_DIR .. "src/osd/modules/file/posixdir.cpp",
-                MAME_DIR .. "src/osd/modules/file/posixfile.cpp",
-                MAME_DIR .. "src/osd/modules/file/posixptty.cpp",
-                MAME_DIR .. "src/osd/modules/file/posixsocket.cpp",
-              }
-            EOF
+          project ("ocore_" .. _OPTIONS["osd"])
+            uuid (os.uuid("ocore_" .. _OPTIONS["osd"]))
+            kind (LIBTYPE)
+            dofile("droid_cfg.lua")
+            includedirs {
+              MAME_DIR .. "src/emu",
+              MAME_DIR .. "src/osd",
+              MAME_DIR .. "src/osd/droid",
+              MAME_DIR .. "src/lib/util",
+            }
+            files {
+              MAME_DIR .. "src/osd/osdcore.cpp",
+              MAME_DIR .. "src/osd/osdcore.h",
+              MAME_DIR .. "src/osd/strconv.cpp",
+              MAME_DIR .. "src/osd/strconv.h",
+              MAME_DIR .. "src/osd/osdsync.cpp",
+              MAME_DIR .. "src/osd/osdsync.h",
+              MAME_DIR .. "src/osd/modules/osdwindow.cpp",
+              MAME_DIR .. "src/osd/modules/osdwindow.h",
+              MAME_DIR .. "src/osd/modules/file/posixdir.cpp",
+              MAME_DIR .. "src/osd/modules/file/posixfile.cpp",
+              MAME_DIR .. "src/osd/modules/file/posixptty.cpp",
+              MAME_DIR .. "src/osd/modules/file/posixsocket.cpp",
+            }
+          EOF
           fi
 
       - name: 5. Crear filtro src/mame/arcade.flt con fabricantes arcade
