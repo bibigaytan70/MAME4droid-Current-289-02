@@ -36,6 +36,7 @@ jobs:
           sed -i 's/#ifdef USE_HW_AES/#if 0/g' 3rdparty/lzma/C/*.c
           sed -i 's/#ifdef USE_HW_SHA/#if 0/g' 3rdparty/lzma/C/*.c
 
+          # Evitar que TARGETOS=android fuerce OSD=sdl en el makefile
           sed -i 's/OSD := sdl/OSD := droid/g' makefile
           sed -i 's/OSD = sdl/OSD = droid/g' makefile
           sed -i 's/OSD=sdl/OSD=droid/g' makefile
@@ -43,12 +44,19 @@ jobs:
           sed -i 's/sdl2-config/true/g' makefile
           sed -i 's/cp .*libSDL2\.so.*/@true/g' makefile
 
+          # Evitar que input_common.cpp exija SDL2/SDL.h cuando no se compila OSD_SDL
+          sed -i 's/#include <SDL2\/SDL.h>/#ifdef OSD_SDL\n#include <SDL2\/SDL.h>\n#endif/g' src/osd/modules/input/input_common.cpp
+          sed -i 's/#include "SDL2\/SDL.h"/#ifdef OSD_SDL\n#include "SDL2\/SDL.h"\n#endif/g' src/osd/modules/input/input_common.cpp
+
+          # Parchear toolchain para ARMv7a
           sed -i 's/armv7-none-linux-android/armv7a-linux-androideabi/g' scripts/toolchain.lua
           sed -i 's/"-march=armv7-a",/"-march=armv7-a", "-mfpu=neon", "-O3", "-ffast-math", "-fomit-frame-pointer",/g' scripts/toolchain.lua
 
+          # Registrar droid en genie.lua
           sed -i 's/"sdl",/"droid", "sdl",/g' scripts/genie.lua
           sed -i 's/"sdl"/"droid"/g' scripts/genie.lua
 
+          # Si Seleuco no trajo su propio droid.lua, creamos droid_cfg.lua y droid.lua limpios sin SDL2
           if [ ! -f "scripts/src/osd/droid.lua" ]; then
           cat << 'EOF' > scripts/src/osd/droid_cfg.lua
           defines {
@@ -225,5 +233,5 @@ jobs:
         with:
           name: MAME4droid-0.289-armeabi-v7a-OPT
           path: |
-            mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so
-            mame4droid/android-MAME4droid/app/build/outputs/apk/debug/*.apk
+           mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so
+           mame4droid/android-MAME4droid/app/build/outputs/apk/debug/*.apk
