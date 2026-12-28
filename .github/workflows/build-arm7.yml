@@ -44,10 +44,9 @@ jobs:
           sed -i 's/sdl2-config/true/g' makefile
           sed -i 's/cp .*libSDL2\.so.*/@true/g' makefile
 
-          # Eliminar cualquier referencia restante a SDL2 en input_common.cpp
-          sed -i 's|#include <SDL2/SDL.h>|// disabled SDL2|g' src/osd/modules/input/input_common.cpp
-          sed -i 's|#include "SDL2/SDL.h"|// disabled SDL2|g' src/osd/modules/input/input_common.cpp
-          sed -i 's|#include <SDL.h>|// disabled SDL|g' src/osd/modules/input/input_common.cpp
+          # Anular input_common.cpp (solo sirve para SDL2) y quitarlo de cualquier .lua
+          echo "// Disabled for OSD_DROID" > src/osd/modules/input/input_common.cpp
+          find scripts -name "*.lua" -exec sed -i '/input_common\.cpp/d' {} +
 
           # Parchear toolchain para ARMv7a
           sed -i 's/armv7-none-linux-android/armv7a-linux-androideabi/g' scripts/toolchain.lua
@@ -57,6 +56,7 @@ jobs:
           sed -i 's/"sdl",/"droid", "sdl",/g' scripts/genie.lua
           sed -i 's/"sdl"/"droid"/g' scripts/genie.lua
 
+          # Si Seleuco no trajo su propio droid.lua, creamos droid_cfg.lua y droid.lua limpios sin SDL2
           if [ ! -f "scripts/src/osd/droid.lua" ]; then
           cat << 'EOF' > scripts/src/osd/droid_cfg.lua
           defines {
@@ -142,6 +142,7 @@ jobs:
             }
           EOF
           fi
+
       - name: 5. Crear filtro src/mame/arcade.flt con fabricantes arcade
         working-directory: mame-src
         run: |
