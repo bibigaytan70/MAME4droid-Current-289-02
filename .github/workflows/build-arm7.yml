@@ -36,17 +36,14 @@ jobs:
           sed -i 's/#ifdef USE_HW_AES/#if 0/g' 3rdparty/lzma/C/*.c
           sed -i 's/#ifdef USE_HW_SHA/#if 0/g' 3rdparty/lzma/C/*.c
 
-          # Evitar que TARGETOS=android fuerce OSD=sdl en el makefile
-          sed -i 's/OSD := sdl/OSD := droid/g' makefile
-          sed -i 's/OSD = sdl/OSD = droid/g' makefile
-          sed -i 's/OSD=sdl/OSD=droid/g' makefile
+          # Evitar llamadas a sdl2-config y copia de libSDL2.so en el makefile
           sed -i 's/\$(SDL_INSTALL_ROOT)\/bin\/sdl2-config/true/g' makefile
           sed -i 's/sdl2-config/true/g' makefile
           sed -i 's/cp .*libSDL2\.so.*/@true/g' makefile
 
-          # Anular input_common.cpp (solo sirve para SDL2) y quitarlo de cualquier .lua
+          # Eliminar src/osd/sdl y input_common.cpp para que jamás se compile código SDL2
+          rm -rf src/osd/sdl
           echo "// Disabled for OSD_DROID" > src/osd/modules/input/input_common.cpp
-          find scripts -name "*.lua" -exec sed -i '/input_common\.cpp/d' {} +
 
           # Parchear toolchain para ARMv7a
           sed -i 's/armv7-none-linux-android/armv7a-linux-androideabi/g' scripts/toolchain.lua
@@ -56,8 +53,7 @@ jobs:
           sed -i 's/"sdl",/"droid", "sdl",/g' scripts/genie.lua
           sed -i 's/"sdl"/"droid"/g' scripts/genie.lua
 
-          # Si Seleuco no trajo su propio droid.lua, creamos droid_cfg.lua y droid.lua limpios sin SDL2
-          if [ ! -f "scripts/src/osd/droid.lua" ]; then
+          # Crear droid_cfg.lua y droid.lua limpios sin SDL2
           cat << 'EOF' > scripts/src/osd/droid_cfg.lua
           defines {
             "OSD_DROID",
@@ -141,26 +137,11 @@ jobs:
               MAME_DIR .. "src/osd/modules/file/posixsocket.cpp",
             }
           EOF
-          fi
 
-      - name: 5. Crear filtro src/mame/arcade.flt con fabricantes arcade
-        working-directory: mame-src
-        run: |
-          python3 -c '
-          import glob, os
-          vendors = ["capcom", "namco", "snk", "neogeo", "konami", "sega", "irem", "dataeast", "taito", "midw8080", "midway", "williams", "nintendo", "atari", "technos", "toaplan", "cave", "psikyo", "jaleco", "kaneko", "nichibutsu", "tecmo", "banpresto", "atlantis", "igs"]
-          drivers = []
-          for v in vendors:
-              for path in sorted(glob.glob(f"src/mame/{v}/*.cpp")):
-                  with open(path, "r", errors="ignore") as f:
-                      content = f.read()
-                      if "GAME(" in content or "GAMEL(" in content:
-                          rel = os.path.relpath(path, "src/mame").replace("\\", "/")
-                          drivers.append(rel)
-          with open("src/mame/arcade.flt", "w") as out:
-              out.write("\n".join(drivers) + "\n")
-          print(f"Generado src/mame/arcade.flt con {len(drivers)} drivers arcade.")
-          '
+          # Sobrescribir sdl.lua y sdl_cfg.lua con droid.lua para que TARGETOS=android compile droid siempre
+          cp scripts/src/osd/droid_cfg.lua scripts/src/osd/sdl_cfg.lua
+          cp scripts/src/osd/droid.lua scripts/src/osd/sdl.lua
+
 
       - name: 6. Parchear build.gradle de Seleuco para armeabi-v7a y API 21
         working-directory: mame4droid/android-MAME4droid
