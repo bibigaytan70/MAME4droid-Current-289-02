@@ -142,6 +142,24 @@ jobs:
           cp scripts/src/osd/droid_cfg.lua scripts/src/osd/sdl_cfg.lua
           cp scripts/src/osd/droid.lua scripts/src/osd/sdl.lua
 
+      - name: 5. Crear filtro src/mame/arcade.flt con fabricantes arcade
+        working-directory: mame-src
+        run: |
+          python3 -c '
+          import glob, os
+          vendors = ["capcom", "namco", "snk", "neogeo", "konami", "sega", "irem", "dataeast", "taito", "midw8080", "midway", "williams", "nintendo", "atari", "technos", "toaplan", "cave", "psikyo", "jaleco", "kaneko", "nichibutsu", "tecmo", "banpresto", "atlantis", "igs"]
+          drivers = []
+          for v in vendors:
+              for path in sorted(glob.glob(f"src/mame/{v}/*.cpp")):
+                  with open(path, "r", errors="ignore") as f:
+                      content = f.read()
+                      if "GAME(" in content or "GAMEL(" in content:
+                          rel = os.path.relpath(path, "src/mame").replace("\\", "/")
+                          drivers.append(rel)
+          with open("src/mame/arcade.flt", "w") as out:
+              out.write("\n".join(drivers) + "\n")
+          print(f"Generado src/mame/arcade.flt con {len(drivers)} drivers arcade.")
+          '
 
       - name: 6. Parchear build.gradle de Seleuco para armeabi-v7a y API 21
         working-directory: mame4droid/android-MAME4droid
@@ -176,7 +194,8 @@ jobs:
             SYMBOLS=0 \
             STRIP_SYMBOLS=1 \
             ARCHOPTS="-march=armv7-a -mfpu=neon -O3 -ffast-math -fomit-frame-pointer" \
-            SUBTARGET=arcade 2>&1 | tee build.log || {
+            SUBTARGET=tiny \
+            SOURCES=src/mame/arcade.flt 2>&1 | tee build.log || {
               echo "================ ERRORES DETECTADOS EN BUILD.LOG ================"
               grep -iE "error:|undefined reference|fatal error|killed|signal" build.log | tail -n 100
               echo "================ ÚLTIMAS 80 LÍNEAS DEL LOG ================"
@@ -216,3 +235,5 @@ jobs:
           path: |
             mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so
             mame4droid/android-MAME4droid/app/build/outputs/apk/debug/*.apk
+
+      
