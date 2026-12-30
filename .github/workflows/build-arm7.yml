@@ -53,6 +53,12 @@ jobs:
           EOF
 
           cat << 'EOF' > scripts/src/osd/droid.lua
+          newoption {
+            trigger = "SDL_INSTALL_ROOT",
+            value = "PATH",
+            description = "Dummy SDL root for Android NDK",
+          }
+
           function maintargetosdoptions(_target, _subtarget)
             links { "log", "android", "GLESv2", "EGL", "OpenSLES", "z" }
             linkoptions { "-shared", "-Wl,--no-keep-memory", "-Wl,--reduce-memory-overheads" }
@@ -150,6 +156,7 @@ jobs:
           make -j2 android-arm \
             TARGETOS=android \
             OSD=droid \
+            SDL_INSTALL_ROOT=$ANDROID_NDK_ROOT \
             REGENIE=1 \
             NOWERROR=1 \
             NOASM=1 \
@@ -200,3 +207,4 @@ jobs:
           path: |
             mame4droid/android-MAME4droid/app/src/main/jniLibs/armeabi-v7a/libMAME4droid.so
             mame4droid/android-MAME4droid/app/build/outputs/apk/debug/*.apk
+
