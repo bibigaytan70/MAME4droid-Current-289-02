@@ -150,7 +150,6 @@ jobs:
           make -j2 android-arm \
             TARGETOS=android \
             OSD=droid \
-            SDL_INSTALL_ROOT=$ANDROID_NDK_ROOT \
             REGENIE=1 \
             NOWERROR=1 \
             NOASM=1 \
