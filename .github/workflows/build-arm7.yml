@@ -22,8 +22,6 @@ jobs:
 
       - name: 3. Localizar y copiar archivos OSD de Seleuco dentro de MAME 0.289
         run: |
-          echo "Buscando carpetas OSD/JNI en mame4droid:"
-          find mame4droid -maxdepth 6 \( -name "*droid*.cpp" -o -name "*jni*.cpp" -o -name "droid" \)
           mkdir -p mame-src/src/osd/droid
           DROID_DIR=$(find mame4droid -type d -name "droid" | head -n 1)
           if [ -n "$DROID_DIR" ]; then
@@ -55,9 +53,13 @@ jobs:
           EOF
 
           cat << 'EOF' > scripts/src/osd/droid.lua
-          function osdmodulestargetconf()
+          function maintargetosdoptions(_target, _subtarget)
             links { "log", "android", "GLESv2", "EGL", "OpenSLES", "z" }
             linkoptions { "-shared", "-Wl,--no-keep-memory", "-Wl,--reduce-memory-overheads" }
+          end
+
+          function osdmodulestargetconf()
+            maintargetosdoptions(nil, nil)
           end
 
           project ("osd_" .. _OPTIONS["osd"])
