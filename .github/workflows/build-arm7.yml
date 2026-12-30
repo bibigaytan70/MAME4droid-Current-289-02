@@ -20,10 +20,18 @@ jobs:
           ref: mame0289
           path: mame-src
 
-      - name: 3. Copiar archivos OSD de Seleuco dentro de MAME 0.289
+      - name: 3. Localizar y copiar archivos OSD de Seleuco dentro de MAME 0.289
         run: |
-          cp -r mame4droid/src/* mame-src/src/
-          [ -d "mame4droid/scripts" ] && cp -r mame4droid/scripts/* mame-src/scripts/ || true
+          echo "Buscando carpetas OSD/JNI en mame4droid:"
+          find mame4droid -maxdepth 6 \( -name "*droid*.cpp" -o -name "*jni*.cpp" -o -name "droid" \)
+          mkdir -p mame-src/src/osd/droid
+          DROID_DIR=$(find mame4droid -type d -name "droid" | head -n 1)
+          if [ -n "$DROID_DIR" ]; then
+            cp -r "$DROID_DIR"/* mame-src/src/osd/droid/
+          else
+            find mame4droid -path "*/cpp/*" -o -path "*/jni/*" | grep -E "\.(cpp|c|h)$" | xargs -I{} cp {} mame-src/src/osd/droid/
+          fi
+          ls -la mame-src/src/osd/droid/
 
       - name: 4. Registrar OSD=droid en makefile/genie y parchear toolchain
         working-directory: mame-src
